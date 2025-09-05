@@ -2,12 +2,12 @@ import chalk from "chalk";
 import * as readline from 'readline';
 import { AIProvider, type AIConfig } from "../core/ai/ai-provider";
 import { FileManager } from "../core/file-manager";
-import { CommandHandler } from "../core/command/command";
+import { AICommandHandler } from "../core/command/command";
 
 export class AIFileGen {
   private aiProvider: AIProvider;
   private fileManager: FileManager;
-  private commandHandler: CommandHandler;
+  private commandHandler: AICommandHandler;
   private rl: readline.Interface;
 
 
@@ -23,7 +23,7 @@ export class AIFileGen {
     this.aiProvider = new AIProvider(config);
     this.fileManager = new FileManager();
 
-    this.commandHandler = new CommandHandler(this.aiProvider, this.fileManager);
+    this.commandHandler = new AICommandHandler(this.aiProvider, this.fileManager);
 
     this.rl = readline.createInterface({
       input: process.stdin,
@@ -62,7 +62,8 @@ export class AIFileGen {
     }
 
     try {
-      process.stdout.write(chalk.gray('Processing...'));
+      process.stdout.write(chalk.gray('Processing...\n'));
+
 
       const result = await this.commandHandler.processCommand(input);
 
@@ -110,9 +111,9 @@ export class AIFileGen {
 
     console.log(chalk.white('💡 Usage examples:'));
     console.log(chalk.gray('  • "Write an essay about artificial intelligence"'));
-    console.log(chalk.gray('  • "@read document.txt" (read file)'));
-    console.log(chalk.gray('  • "#analyze This is a text to analyze"'));
-    console.log(chalk.gray('  • "/help" (show complete help)'));
+    console.log(chalk.gray('  • "read document.txt" (read file)'));
+    console.log(chalk.gray('  • "update file (update file)"'));
+    console.log(chalk.gray('  • "read file'));
     console.log();
 
     console.log(chalk.yellow('📂 Current directory: ') + chalk.white(this.fileManager.getCurrentDirectory()));
@@ -123,6 +124,7 @@ export class AIFileGen {
     this.displayWelcome();
 
     console.log(chalk.green('Ready to chat! Write your message'));
+    this.rl.prompt();
   }
 
   public async shutdown(): Promise<void> {

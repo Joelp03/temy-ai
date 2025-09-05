@@ -2,13 +2,13 @@ import chalk from "chalk";
 import type { AIProvider } from "../ai/ai-provider";
 import type { FileManager } from "../file-manager";
 
-export interface CommandResult {
+export interface AICommandResult {
   success: boolean;
   message: string;
   data?: any;
 }
 
-export class CommandHandler {
+export class AICommandHandler {
   private aiService: AIProvider;
   private fileManager: FileManager;
 
@@ -17,11 +17,12 @@ export class CommandHandler {
     this.fileManager = fileManager;
   }
 
-  async processCommand(input: string): Promise<CommandResult> {
+  async processCommand(input: string): Promise<AICommandResult> {
     const trimmedInput = input.trim();
 
-      // message to AI 
     try {
+
+      // message to AI 
       const response = await this.aiService.sendMessage(trimmedInput);
       if(response.functionCalls) {
         for(const functionCall of response.functionCalls) {
@@ -34,7 +35,7 @@ export class CommandHandler {
       }
       return {
         success: true,
-        message: response.response
+        message: response.message
       };
     } catch (error) {
       return {
@@ -44,23 +45,54 @@ export class CommandHandler {
     }
   }
 
-  async executeFunction(functionName: string, args: Record<string, any>) {
-    console.log("Executing function", functionName, args);
+
+  async executeFunction(functionName: string, args: Record<string, any>): Promise<any> {
      switch(functionName) {
       case "read":
-        return this.fileManager.readFile(args.filename);
+        return this.fileManager.read(args.path);
       case "write":
-        this.fileManager.write(args.path, args.content);
-        return "File written successfully";
+        return this.fileManager.write(args.path, args.content);
       case "rm":
-        this.fileManager.delete(args.path);
-        return "File deleted successfully";
+        return this.fileManager.rm(args.path);
+      case "append":
+        return this.fileManager.append(args.path, args.content);
+      case "mkdir":
+        return this.fileManager.mkdir(args.path);
+      case "processFile":
+        return this.processFile(args.path, args.instruction, args.outputPath);
      default:
         return "Unknown function";
     }
   }
 
- 
+  
+ /**
+   * A generic function to process a file's content based on an instruction.
+   * This one function can now handle translation, summarization, refactoring, and more.
+   */
+  private async processFile(path: string, instruction: string, outputPath: string): Promise<string> {
+    try {
+      // 1. Read the content of the source file
+      const content = await this.fileManager.read(path);
+      if (!content) {
+          return `Error: Could not read file at ${path}`;
+      }
+
+      // 2. Create a specific prompt for the AI
+      const prompt = `${instruction}\n\nHere is the content:\n\n${content}`;
+      
+      // 3. Ask the AI to perform the instructed task
+      const response = await this.aiService.sendMessage(prompt);
+
+      // 4. Save the result to the output path
+      await this.fileManager.write(outputPath, response.message);
+      
+      return `Successfully processed '${path}' and saved the result to '${outputPath}'.`;
+
+    } catch (error) {
+        return `An error occurred during processing: ${error}`;
+    }
+  }
 
 
   private formatHistory(history: any[]): string {

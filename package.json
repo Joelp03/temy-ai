@@ -14,7 +14,9 @@
     "typescript": "^5"
   },
   "dependencies": {
+    "@types/fs-extra": "^11.0.4",
     "chalk": "^5.6.0",
+    "fs-extra": "^11.3.1",
     "inquirer": "^12.9.4",
     "openai": "^5.19.1"
   }

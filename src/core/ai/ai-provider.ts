@@ -1,6 +1,6 @@
 import OpenAI from "openai";
 import { FUNCTIONS_CALL, type FunctionCall } from "../function";
-import type { ChatCompletionMessageToolCall } from "openai/resources";
+import type { ChatCompletionMessageParam, ChatCompletionMessageToolCall } from "openai/resources";
 
 export interface AIConfig {
   apiKey: string;
@@ -13,7 +13,6 @@ export interface AIConfig {
 export interface AIMessage {
   role: string;
   content: string;
-  timestamp: Date;
 }
 export interface Function {
   name: string;
@@ -30,8 +29,8 @@ export interface ToolCall {
   args: Record<string, any>;
 }
 export interface AIResponse {
-  response: string;
-  functionCalls?: ToolCall[];
+  message: string;
+  functionCalls: ToolCall[];
 }
 
 export class AIProvider {
@@ -41,7 +40,7 @@ export class AIProvider {
 
   constructor(config: AIConfig) {
     this.config = config;
-    this.connect();
+    this.client = this.initialize();
   }
 
   /**
@@ -51,49 +50,87 @@ export class AIProvider {
    * The `apiKey` is required by the library, but it is not used by Ollama.
    * The `baseURL` is the URL of the OpenAI API.
    */
-  async connect() {
-    this.client = new OpenAI({
+  private initialize(): OpenAI {
+    return new OpenAI({
       apiKey: this.config.apiKey, // requerido por la librería, aunque Ollama no lo use
       baseURL: this.config.baseURL,
     });
   }
 
   async sendMessage(message: string): Promise<AIResponse> {
-    const response = await this.client.chat.completions.create({
-      model: this.config.model,
-      messages: [{ role: "user", content: message }],
-      temperature: this.config.temperature,
-      max_tokens: this.config.maxTokens,
-      tools: FUNCTIONS_CALL,
-    });
+    this.conversationHistory.push({role: 'user', content: message});
 
-    const msg = response.choices[0]?.message;
+    const response =  await this.call();
 
-    if (!msg) return { response: "" };
+    this.conversationHistory.push({role: 'assistant', content: response.message});
 
-    if (msg.tool_calls && msg.tool_calls.length > 0) {
-      console.log("tool call ", msg.tool_calls);
-      const functionCalls: ToolCall[] = [];
-      for (const toolCall of msg.tool_calls) {
+    return response;
+  }
 
-        if (toolCall.type !== "function") continue;
+    /**
+   * Performs the actual API call to the AI model.
+   * @returns A promise resolving to a structured AI response.
+   */
+  private async call(): Promise<AIResponse> {
+    try {
+      const response = await this.client.chat.completions.create({
+        model: this.config.model,
+        messages: this.conversationHistory as ChatCompletionMessageParam[],
+        temperature: this.config.temperature ?? 0.7,
+        max_tokens: this.config.maxTokens ?? 1024,
+        tools: FUNCTIONS_CALL, // Your defined function tools
+      });
 
-        const args = JSON.parse(toolCall.function.arguments);
+      const responseMessage = response.choices[0]?.message;
 
-        const functionCall: ToolCall = {
-          name: toolCall.function.name,
-          args: args,
-        };
-        functionCalls.push(functionCall);
+      if (!responseMessage) {
+        console.error("Invalid response structure from AI:", response);
+        return { 
+          message: "Error: Received an invalid response from the AI.",
+          functionCalls: []
+         };
       }
+      
+      const functionCalls = this.parseToolCalls(responseMessage);
+
       return {
-        response: msg.content || "",
-        functionCalls: functionCalls,
+        message: responseMessage.content || "",
+        functionCalls: functionCalls 
       };
+
+    } catch (error) {
+      console.error("Error calling AI service:", error);
+      return { message: `An error occurred while communicating with the AI. Details: ${error}`, functionCalls: [] };
+    }
+  }
+
+    /**
+   * Safely parses tool calls from the AI's response message.
+   * @param message The message object from the OpenAI response.
+   * @returns An array of parsed ToolCall objects.
+   */
+  private parseToolCalls(message: OpenAI.Chat.Completions.ChatCompletionMessage): ToolCall[] {
+    if (!message.tool_calls) {
+        return [];
     }
 
-    return {
-      response: msg.content || "",
-    };
+    return message.tool_calls
+      .filter(toolCall => toolCall.type === "function")
+      .map(toolCall => {
+        try {
+          const args = JSON.parse(toolCall.function.arguments);
+          return {
+            name: toolCall.function.name,
+            args: args,
+          };
+        } catch (error) {
+          console.error(`Error parsing arguments for function ${toolCall.function.name}:`, error);
+          // Return null or a specific error object to filter out later if needed
+          return null;
+        }
+      })
+      .filter((call): call is ToolCall => call !== null); // Filter out any calls that failed to parse
   }
+
+
 }
