@@ -37,13 +37,18 @@ export const FUNCTIONS_CALL: FunctionCall[] = [
     type: "function" as const,
     function: {
       name: "read",
-      description: "Read a file",
+      description: 'Read the contents of a file',
       parameters: {
-        type: "object",
-        properties: { path: { type: "string" } },
-        required: ["path"],
-      },
-    },
+        type: 'object',
+        properties: {
+          path: {
+            type: 'string',
+            description: 'Path to the file to read'
+          }
+        },
+        required: ['path']
+      }
+    }
   },
   {
     type: "function" as const,
@@ -92,29 +97,33 @@ export const FUNCTIONS_CALL: FunctionCall[] = [
       },
     },
   },
+
   {
     type: "function" as const,
     function: {
       name: "processFile",
-      description: "Reads a file, performs a specified transformation (like translation, summarization, or refactoring) on its content using an AI instruction, and writes the result to a new file. Use this for any task that involves modifying the content of a file.",
+      description:
+        "Use this ONLY when the user requests to MODIFY, TRANSFORM, TRANSLATE, SUMMARIZE, or REFACTOR a file's content. Do not use read/write directly for these cases.",
       parameters: {
         type: "object",
         properties: {
           path: {
             type: "string",
-            description: "The full path to the source file that needs to be processed."
+            description: "The file to transform. If no path is specified, assume it's in the current directory.",
           },
           instruction: {
             type: "string",
-            description: "A clear, detailed instruction for the AI to perform on the file's content (e.g., 'Translate this to German', 'Summarize into three bullet points', 'Refactor the code to use async/await')."
+            description:
+              "What transformation to apply (e.g., 'Translate this to German', 'Summarize into three bullet points', 'Refactor the code to use async/await').",
           },
           outputPath: {
             type: "string",
-            description: "The full path where the processed content should be saved."
-          }
+            description:
+              "Where to save the transformed file. If only a filename is given, save it in the current directory.",
+          },
         },
-        required: ["path", "instruction", "outputPath"]
-      }
-    }
+        required: ["path", "instruction", "outputPath"],
+      },
+    },
   }
 ]
