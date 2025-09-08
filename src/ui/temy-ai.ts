@@ -4,6 +4,9 @@ import { AIProvider, type AIConfig } from "../core/ai/ai-provider";
 import { FileManager } from "../core/file-manager";
 import { AICommandHandler, type AIMode } from "../core/command/command";
 import ora from "ora";
+import { config } from "../core/config";
+
+
 
 export class TemyAI {
   private aiProvider: AIProvider;
@@ -14,13 +17,6 @@ export class TemyAI {
 
 
   constructor() {
-    const config: AIConfig = {
-      apiKey: "ollama", // required by the library, although Ollama doesn't use it
-      baseURL: "http://localhost:11434/v1",
-      model: "gpt-oss:20b",
-      temperature: 0,
-      maxTokens: 2048
-    }
 
     this.aiProvider = new AIProvider(config);
     this.fileManager = new FileManager();
