@@ -8,14 +8,27 @@ export interface AICommandResult {
   data?: any;
 }
 
+export type AIMode = 'chat' | 'edit';
+
+
 export class AICommandHandler {
   private aiService: AIProvider;
   private fileManager: FileManager;
+  private currentMode: AIMode = 'chat';
 
   constructor(aiService: AIProvider, fileManager: FileManager) {
     this.aiService = aiService;
     this.fileManager = fileManager;
+
   }
+ setMode(mode: AIMode): void {
+    this.currentMode = mode;
+  }
+
+  getCurrentMode(): AIMode {
+    return this.currentMode;
+  }
+
 
   async processCommand(input: string): Promise<AICommandResult> {
     const trimmedInput = input.trim();
@@ -81,58 +94,26 @@ export class AICommandHandler {
 
 
   async executeFunction(functionName: string, args: Record<string, any>): Promise<any> {
-    console.log(`Executing function: ${functionName} with args: ${JSON.stringify(args)}`);
-    
     try {
       switch (functionName) {
         case "read":
-          if (!args.path) {
-            throw new Error("Path is required for read operation");
-          }
           return await this.fileManager.read(args.path);
         case "write":
-          if (!args.path || args.content === undefined) {
-            throw new Error("Path and content are required for write operation");
-          }
           return await this.fileManager.write(args.path, args.content);
         case "rm":
-          if (!args.path) {
-            throw new Error("Path is required for delete operation");
-          }
           return await this.fileManager.rm(args.path);
         case "append":
-          if (!args.path || args.content === undefined) {
-            throw new Error("Path and content are required for append operation");
-          }
           return await this.fileManager.append(args.path, args.content);
         case "mkdir":
-          if (!args.path) {
-            throw new Error("Path is required for mkdir operation");
-          }
           return await this.fileManager.mkdir(args.path);
         case "processFile":
-          if (!args.path || !args.instruction || !args.outputPath) {
-            throw new Error("Path, instruction, and outputPath are required for processFile operation");
-          }
           return await this.processFile(args.path, args.instruction, args.outputPath);
         case "summarize":
-          if (!args.path) {
-            throw new Error("Path is required for summarize operation");
-          }
-          const summaryOutputPath = args.outputPath || this.generateOutputPath(args.path, 'summary', 'txt');
-          return await this.processFile(args.path, "Create a concise summary of this content", summaryOutputPath);
+          return await this.processFile(args.path, this.createInstruction(functionName, args), args.outputPath);
         case "refactor":
-          if (!args.path || !args.instruction) {
-            throw new Error("Path and instruction are required for refactor operation");
-          }
-          const refactorOutputPath = args.outputPath || this.generateOutputPath(args.path, 'refactored');
-          return await this.processFile(args.path, `Refactor this code: ${args.instruction}`, refactorOutputPath);
+          return await this.processFile(args.path, this.createInstruction(functionName, args), args.outputPath);
         case "translate":
-          if (!args.path || !args.targetLanguage) {
-            throw new Error("Path and targetLanguage are required for translate operation");
-          }
-          const translateOutputPath = args.outputPath || this.generateOutputPath(args.path, 'translated');
-          return await this.processFile(args.path, `Translate this text to ${args.targetLanguage}`, translateOutputPath);
+         return await this.processFile(args.path, this.createInstruction(functionName, args), args.outputPath);
         default:
           throw new Error(`Unknown function: ${functionName}`);
       }
@@ -142,13 +123,24 @@ export class AICommandHandler {
     }
   }
 
+  private createInstruction(functionName: string, args: Record<string, any>): string {
+    switch(functionName){
+    case 'summarize':
+      return "Create a concise summary of this content";
+    case 'refactor':
+      return `Refactor this code: ${args.instruction}`;
+    case 'translate':
+      return `Translate this text to ${args.targetLanguage}`;
+    default:
+      return `Unknown instruction type for function ${functionName}`;
+   }
+  }
 
   /**
     * A generic function to process a file's content based on an instruction.
     * This one function can now handle translation, summarization, refactoring, and more.
     */
   private async processFile(path: string, instruction: string, outputPath: string): Promise<string> {
-    console.log(`Processing file: ${path} with instruction: ${instruction} and output path: ${outputPath}`);
     try {
       // 1. Read the content of the source file
       const content = await this.fileManager.read(path);
@@ -158,33 +150,20 @@ export class AICommandHandler {
 
       // 2. Create a specific prompt for the AI
       const prompt = `${instruction}\n\nHere is the content:\n\n${content}`;
-      console.log("Prompt:", prompt);
 
       // 3. Ask the AI to perform the instructed task
       const response = await this.aiService.sendMessage(prompt);
-      console.log("Response:", response);
 
       // 4. Save the result to the output path
-      await this.fileManager.write(outputPath, response.message);
-
-      return `Successfully processed '${path}' and saved the result to '${outputPath}'.`;
+      if(this.currentMode == 'chat') {
+          return `📖 Analysis of '${path}':\n\n${response.message}`;
+      }else {
+          await this.fileManager.write(outputPath, response.message);
+          return `Successfully processed '${path}' and saved the result to '${outputPath}'.`;
+      }
 
     } catch (error) {
       return `An error occurred during processing: ${error}`;
-    }
-  }
-
-  private generateOutputPath(inputPath: string, suffix: string, extension?: string): string {
-    const pathParts = inputPath.split('.');
-    const baseName = pathParts[0];
-    const originalExt = pathParts.length > 1 ? pathParts[pathParts.length - 1] : '';
-    
-    if (extension) {
-      return `${baseName}_${suffix}.${extension}`;
-    } else if (originalExt) {
-      return `${baseName}_${suffix}.${originalExt}`;
-    } else {
-      return `${baseName}_${suffix}`;
     }
   }
 

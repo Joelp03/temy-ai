@@ -24,9 +24,11 @@ export const FUNCTIONS_CALL: FunctionCall[] = [
         properties: {
           path: {
             type: "string",
+            description: "Path to the file to write",
           },
           content: {
             type: "string",
+            description: "Content to write to the file",
           },
         },
         required: ["path", "content"],
@@ -57,7 +59,11 @@ export const FUNCTIONS_CALL: FunctionCall[] = [
       description: "Delete a file",
       parameters: {
         type: "object",
-        properties: { path: { type: "string" } },
+        properties: { 
+          path: { 
+            type: "string"
+           }
+        },
         required: ["path"],
       },
     },
