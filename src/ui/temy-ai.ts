@@ -9,6 +9,7 @@ export class TemyAI {
   private fileManager: FileManager;
   private commandHandler: AICommandHandler;
   private rl: readline.Interface;
+  private currentMode: 'edit' | 'chat' = 'chat';
 
 
   constructor() {
@@ -170,10 +171,12 @@ export class TemyAI {
   console.log();
 
   // Status line - LazyVim style bottom bar
-  console.log(chalk.bgHex('#264F78').white.bold(` TemyAI `) + 
-              chalk.bgHex('#3C3C3C').hex('#9CDCFE')(` READY `) +
-              chalk.bgHex('#3C3C3C').white(` ${this.fileManager.getCurrentDirectory()} `) +
-              chalk.bgHex('#569CD6').black(` GPT-OSS:20B `));
+  console.log(
+    chalk.bgHex('#264F78').white.bold(` TemyAI `) + 
+    chalk.bgHex('#3C3C3C').hex('#9CDCFE')(` ${this.currentMode}`) +
+    chalk.bgHex('#3C3C3C').white(` ${this.fileManager.getCurrentDirectory()} `) +
+    chalk.bgHex('#569CD6').black(` GPT-OSS:20B `)
+  );
   }
 
   public start(): void {
