@@ -8,14 +8,27 @@ export interface AICommandResult {
   data?: any;
 }
 
+export type AIMode = 'chat' | 'edit';
+
+
 export class AICommandHandler {
   private aiService: AIProvider;
   private fileManager: FileManager;
+  private currentMode: AIMode = 'chat';
 
   constructor(aiService: AIProvider, fileManager: FileManager) {
     this.aiService = aiService;
     this.fileManager = fileManager;
+
   }
+ setMode(mode: AIMode): void {
+    this.currentMode = mode;
+  }
+
+  getCurrentMode(): AIMode {
+    return this.currentMode;
+  }
+
 
   async processCommand(input: string): Promise<AICommandResult> {
     const trimmedInput = input.trim();
@@ -27,13 +40,23 @@ export class AICommandHandler {
       // message to AI 
       const response = await this.aiService.sendMessage(trimmedInput);
       if (response.functionCalls.length > 0) {
+        let allResults = [];
+        let hasError = false;
+        
         for (const functionCall of response.functionCalls) {
-          const functionResponse = await this.executeFunction(functionCall.name, functionCall.args);
-          return {
-            success: true,
-            message: functionResponse
-          };
+          try {
+            const functionResponse = await this.executeFunction(functionCall.name, functionCall.args);
+            allResults.push(`✅ ${functionCall.name}: ${functionResponse}`);
+          } catch (error) {
+            hasError = true;
+            allResults.push(`❌ ${functionCall.name}: Error - ${error}`);
+          }
         }
+        
+        return {
+          success: !hasError,
+          message: allResults.join('\n')
+        };
       }
       return {
         success: true,
@@ -71,25 +94,47 @@ export class AICommandHandler {
 
 
   async executeFunction(functionName: string, args: Record<string, any>): Promise<any> {
-    console.log(`Executing function: ${functionName} with args: ${JSON.stringify(args)}`);
-    switch (functionName) {
-      case "read":
-        return this.fileManager.read(args.path);
-      case "write":
-        return this.fileManager.write(args.path, args.content);
-      case "rm":
-        return this.fileManager.rm(args.path);
-      case "append":
-        return this.fileManager.append(args.path, args.content);
-      case "mkdir":
-        return this.fileManager.mkdir(args.path);
-      case "processFile":
-        return this.processFile(args.path, args.instruction, args.outputPath);
-      default:
-        return "Unknown function";
+    try {
+      switch (functionName) {
+        case "read":
+          return await this.fileManager.read(args.path);
+        case "write":
+          return await this.fileManager.write(args.path, args.content);
+        case "rm":
+          return await this.fileManager.rm(args.path);
+        case "append":
+          return await this.fileManager.append(args.path, args.content);
+        case "mkdir":
+          return await this.fileManager.mkdir(args.path);
+        case "processFile":
+          return await this.processFile(args.path, args.instruction, args.outputPath);
+        case "summarize":
+          return await this.processFile(args.path, this.createInstruction(functionName, args), args.outputPath);
+        case "refactor":
+          return await this.processFile(args.path, this.createInstruction(functionName, args), args.outputPath);
+        case "translate":
+         return await this.processFile(args.path, this.createInstruction(functionName, args), args.outputPath);
+        default:
+          throw new Error(`Unknown function: ${functionName}`);
+      }
+    } catch (error) {
+      console.error(`Error executing ${functionName}:`, error);
+      throw error;
     }
   }
 
+  private createInstruction(functionName: string, args: Record<string, any>): string {
+    switch(functionName){
+    case 'summarize':
+      return "Create a concise summary of this content";
+    case 'refactor':
+      return `Refactor this code: ${args.instruction}`;
+    case 'translate':
+      return `Translate this text to ${args.targetLanguage}`;
+    default:
+      return `Unknown instruction type for function ${functionName}`;
+   }
+  }
 
   /**
     * A generic function to process a file's content based on an instruction.
@@ -105,22 +150,23 @@ export class AICommandHandler {
 
       // 2. Create a specific prompt for the AI
       const prompt = `${instruction}\n\nHere is the content:\n\n${content}`;
-      console.log("Prompt:", prompt);
 
       // 3. Ask the AI to perform the instructed task
       const response = await this.aiService.sendMessage(prompt);
       console.log("Response:", response);
 
       // 4. Save the result to the output path
-      await this.fileManager.write(outputPath, response.message);
-
-      return `Successfully processed '${path}' and saved the result to '${outputPath}'.`;
+      if(this.currentMode == 'chat') {
+          return `📖 Analysis of '${path}':\n\n${response.message}`;
+      }else {
+          await this.fileManager.write(outputPath, response.message);
+          return `Successfully processed '${path}' and saved the result to '${outputPath}'.`;
+      }
 
     } catch (error) {
       return `An error occurred during processing: ${error}`;
     }
   }
-
 
   private formatHistory(history: any[]): string {
     if (history.length === 0) {

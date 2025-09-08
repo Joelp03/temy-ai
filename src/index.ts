@@ -6,8 +6,8 @@ import { TemyAI } from "./ui/temy-ai";
 
 
 function main() {
-    const aiFileGen = new TemyAI();
-    aiFileGen.start();
+    const temy = new TemyAI();
+    temy.start();
 }
 
 main();

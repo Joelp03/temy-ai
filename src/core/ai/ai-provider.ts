@@ -58,7 +58,7 @@ export class AIProvider {
   }
 
   async sendMessage(message: string): Promise<AIResponse> {
-    this.conversationHistory.push({role: 'user', content: message});
+    this.conversationHistory.push({role: "user", content: message});
 
     const response =  await this.call();
 
