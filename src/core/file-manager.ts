@@ -56,5 +56,5 @@ export class FileManager {
       throw new Error(`Error appending to ${filename}: ${error}`);
     }
   }
-  
+
 }
