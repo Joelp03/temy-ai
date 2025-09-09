@@ -59,6 +59,8 @@ export class TemyAI {
       return;
     }
 
+    // pause the readline interface
+    this.rl.pause();
     try {
       if (input.startsWith('/')) {
         const result = await this.processSystemCommand(input);
@@ -69,14 +71,18 @@ export class TemyAI {
         }
         return;
       }
-      const spinner = ora(chalk.gray("Thinking...")).start();
+
+      const spinner = ora({
+        text: chalk.gray("Thinking..."),
+        spinner: 'dots',
+        hideCursor: false,
+        isEnabled: true,
+        stream: process.stdout
+      }).start();
 
       const result = await this.commandHandler.processCommand(input);
 
-      spinner.succeed(chalk.green("Done!"));
-
-      // clear console
-      process.stdout.write('\r\x1b[K');
+      spinner.stop();
 
       // display result
       if (result.success) {
@@ -88,6 +94,9 @@ export class TemyAI {
     } catch (error) {
       process.stdout.write('\r\x1b[K');
       this.displayError(`Unexpected error: ${error}`);
+    } finally {
+      // resume the readline interface
+      this.rl.resume();
     }
   }
 
@@ -212,11 +221,11 @@ export class TemyAI {
 
     // Status line - LazyVim style bottom bar
     this.displayStatus();
-    
+
   }
 
   private displayStatus() {
-  console.log(
+    console.log(
       chalk.bgHex('#264F78').white.bold(` TemyAI `) +
       chalk.bgHex('#3C3C3C').hex('#9CDCFE')(` ${this.currentMode}`) +
       chalk.bgHex('#3C3C3C').white(` ${this.fileManager.getCurrentDirectory()} `) +
